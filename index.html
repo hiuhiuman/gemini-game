@@ -657,7 +657,10 @@ function updateTeamBalls(pNum, team) {
 }
 
 function switchTab(tab) {
-    if (forcedSwitch) return; 
+    // 关键修复：如果是强制切换模式，且目标标签页是 'switch'，则允许通过
+    // 否则（如果是战斗标签页等），才会被 blocked
+    if (forcedSwitch && tab !== 'switch') return; 
+
     const p1 = playerTeam[p1ActiveIdx];
     if (p1.currentHp <= 0 && tab === 'fight') return; 
 
