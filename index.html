@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>宝可梦：3v3 大师赛 (属性加强版)</title>
+    <style>
+        :root {
+            --bg-color: #2c3e50;
+            --panel-color: #34495e;
+            --hp-green: #2ecc71;
+            --hp-yellow: #f1c40f;
+            --hp-red: #e74c3c;
+            --text-color: #ecf0f1;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            user-select: none;
+            overflow: hidden;
+        }
+
+        .screen {
+            width: 100%;
+            max-width: 800px;
+            height: 600px;
+            background: linear-gradient(to bottom, #2c3e50, #000);
+            border-radius: 15px;
+            box-shadow: 0 0 30px rgba(0,0,0,0.5);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* --- Selection Screen --- */
+        #selection-screen {
+            padding: 20px;
+            text-align: center;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .char-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+            flex: 1;
+            overflow-y: auto;
+        }
+
+        .char-card {
+            background: var(--panel-color);
+            border: 2px solid #555;
+            border-radius: 10px;
+            padding: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .char-card:hover { transform: scale(1.05); border-color: #aaa; }
+        .char-card.selected { border-color: #3498db; background: #2c3e50; box-shadow: 0 0 10px #3498db; }
+        
+        .card-number {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            background: #3498db;
+            color: white;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+        .char-card.selected .card-number { display: flex; }
+
+        .char-icon { font-size: 36px; display: block; margin-bottom: 5px; }
+        .char-name { font-weight: bold; font-size: 14px; margin-bottom: 5px; }
+
+        /* 新增：属性标签样式 */
+        .type-badge {
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 10px;
+            color: white;
+            text-transform: uppercase;
+            font-weight: bold;
+            margin-bottom: 4px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.3);
+        }
+
+        /* 新增：弱点列表样式 */
+        .weakness-list {
+            font-size: 10px;
+            color: #bdc3c7;
+            margin-top: 5px;
+            text-align: center;
+        }
+        .weakness-list span { color: #e74c3c; }
+
+        #start-btn {
+            margin-top: 20px;
+            padding: 15px 40px;
+            background: #27ae60;
+            color: white;
+            border: none;
+            border-radius: 30px;
+            font-size: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            opacity: 0.5;
+            pointer-events: none;
+            transition: 0.3s;
+        }
+        #start-btn.active { opacity: 1; pointer-events: all; transform: scale(1.05); }
+
+        /* --- Battle Screen --- */
+        #battle-screen {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        .arena {
+            flex: 2;
+            position: relative;
+            background: radial-gradient(circle at center, #4b6cb7 0%, #182848 100%);
+            display: flex;
+            justify-content: space-between;
+            padding: 40px;
+        }
+
+        .fighter {
+            width: 220px; /* 稍微加宽以容纳属性标签 */
+            text-align: center;
+            position: relative;
+            transition: transform 0.3s;
+        }
+        .fighter-p2 { align-self: flex-start; }
+        .fighter-p1 { align-self: flex-end; }
+
+        .sprite {
+            font-size: 100px;
+            filter: drop-shadow(0 10px 10px rgba(0,0,0,0.5));
+            transition: transform 0.2s;
+        }
+
+        .platform {
+            width: 180px;
+            height: 60px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 50%;
+            margin: -20px auto 0;
+            transform: scaleY(0.4);
+        }
+
+        .hud {
+            background: rgba(0,0,0,0.6);
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            border-left: 5px solid #ccc;
+        }
+        .hud-p1 { border-color: #3498db; }
+        .hud-p2 { border-color: #e74c3c; }
+        
+        .hud-name-row {
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            margin-bottom: 5px;
+        }
+
+        .team-status {
+            display: flex;
+            margin-top: 5px;
+            gap: 5px;
+        }
+        .pokeball {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #555;
+            border: 1px solid #fff;
+        }
+        .pokeball.alive { background: #e74c3c; } 
+        .pokeball.faint { background: #333; border-color: #555; }
+
+        .hp-bar-container {
+            width: 100%;
+            height: 15px;
+            background: #555;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid #fff;
+        }
+
+        .hp-bar {
+            width: 100%;
+            height: 100%;
+            background-color: var(--hp-green);
+            transition: width 0.5s ease-out, background-color 0.3s;
+        }
+
+        .control-panel {
+            flex: 1;
+            background: var(--panel-color);
+            padding: 20px;
+            display: grid;
+            grid-template-columns: 2fr 1.2fr;
+            gap: 20px;
+            border-top: 4px solid #222;
+            
+            /* 修改 1: 关键 CSS 修复，限制行高，防止内容撑开 */
+            grid-template-rows: minmax(0, 1fr); 
+            height: 200px; /* 显式高度提示 flex 布局，防止 Safari 等浏览器计算异常 */
+        }
+
+        .dialog-box {
+            background: #222;
+            border: 3px solid #7f8c8d;
+            border-radius: 5px;
+            padding: 15px;
+            font-size: 16px;
+            line-height: 1.5;
+            overflow-y: auto; /* 保持滚动 */
+            color: #fff;
+            
+            /* 修改 2: 强制高度填满父容器，配合上面的 minmax 实现内部滚动 */
+            height: 100%; 
+        }
+
+        .action-area {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            height: 100%; /* 确保操作区域也填满高度 */
+        }
+
+        /* Tab Buttons */
+        .menu-tabs { display: flex; gap: 5px; margin-bottom: 5px; }
+        .tab-btn {
+            flex: 1;
+            padding: 8px;
+            background: #2c3e50;
+            color: #bdc3c7;
+            border: none;
+            cursor: pointer;
+            border-radius: 5px 5px 0 0;
+            font-weight: bold;
+        }
+        .tab-btn.active { background: #ecf0f1; color: #2c3e50; }
+
+        .moves-grid, .switch-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            height: 100%;
+            overflow-y: auto; /* 确保操作区内容多时也能滚动 */
+        }
+        .switch-grid { grid-template-columns: 1fr; }
+
+        .move-btn, .switch-btn {
+            background: #ecf0f1;
+            border: none;
+            border-radius: 5px;
+            padding: 8px;
+            font-size: 14px;
+            font-weight: bold;
+            color: #2c3e50;
+            cursor: pointer;
+            position: relative;
+            outline: none !important; /* 强制移除聚焦轮廓 */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            -webkit-tap-highlight-color: transparent;
+            
+            padding-left: 12px; 
+            
+            /* 核心修复：使用 inset box-shadow 代替伪元素制作色条 */
+            box-shadow: inset 6px 0 0 0 var(--type-color, #7f8c8d);
+            transition: background 0.1s, transform 0.1s; 
+        }
+        .switch-btn { flex-direction: row; justify-content: space-between; padding: 0 15px; height: 50px; padding-left: 15px; box-shadow: none;}
+
+        .move-btn:hover, .switch-btn:hover { background: #bdc3c7; }
+        
+        /* 点击时的效果 */
+        .move-btn:active, .switch-btn:active { 
+            transform: translateY(1px); 
+            box-shadow: inset 6px 0 0 0 var(--type-color, #7f8c8d);
+        }
+        
+        .move-btn:disabled, .switch-btn:disabled { opacity: 0.5; cursor: not-allowed; filter: grayscale(1); transform: none; }
+        
+        .move-btn:hover::after {
+            content: attr(data-desc);
+            position: absolute;
+            bottom: 110%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.9);
+            color: #fff;
+            padding: 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            white-space: pre-wrap;
+            pointer-events: none;
+            z-index: 100;
+            width: 140px;
+            text-align: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+        }
+
+        .effect-badge {
+            position: absolute;
+            top: 2px;
+            right: 5px;
+            font-size: 16px;
+            font-weight: bold;
+        }
+        .eff-up { color: #e74c3c; } 
+        .eff-down { color: #3498db; } 
+
+        .restart-btn {
+            grid-column: span 2;
+            background: #27ae60;
+            color: white;
+            border: none;
+            padding: 15px;
+            font-size: 18px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+
+        /* Animations & FX */
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            10% { transform: translate(-1px, -2px) rotate(-1deg); }
+            30% { transform: translate(3px, 2px) rotate(0deg); }
+            50% { transform: translate(-1px, 2px) rotate(-1deg); }
+            70% { transform: translate(3px, 1px) rotate(-1deg); }
+            90% { transform: translate(1px, 2px) rotate(0deg); }
+            100% { transform: translate(1px, -2px) rotate(-1deg); }
+        }
+        .shake { animation: shake 0.5s; }
+        
+        @keyframes attack-lunge-p1 { 50% { transform: translate(50px, -50px); } }
+        @keyframes attack-lunge-p2 { 50% { transform: translate(-50px, 50px); } }
+        .attack-p1 { animation: attack-lunge-p1 0.3s ease-in-out; }
+        .attack-p2 { animation: attack-lunge-p2 0.3s ease-in-out; }
+
+        .damage-text {
+            position: absolute;
+            top: 0; left: 50%; transform: translateX(-50%);
+            font-size: 30px; font-weight: bold;
+            animation: floatUp 1s ease-out;
+            z-index: 20;
+        }
+        @keyframes floatUp { 100% { top: -50px; opacity: 0; } }
+
+        .turn-indicator {
+            position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+            background: rgba(0,0,0,0.7); color: white; padding: 5px 20px; border-radius: 20px; font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div class="screen" id="selection-screen">
+    <h1 style="color: #f1c40f; margin-bottom: 5px;">POKÉMON 3v3 ARENA</h1>
+    <h3 style="margin: 0; color: #bdc3c7;">请选择 3 只宝可梦加入队伍 (<span id="sel-count">0</span>/3)</h3>
+    <div class="char-grid" id="char-grid"></div>
+    <button id="start-btn" onclick="startGame()">开始战斗</button>
+</div>
+
+<div class="screen" id="battle-screen">
+    <div class="turn-indicator" id="turn-indicator">初始化...</div>
+    
+    <div class="arena">
+        <!-- CPU (Top Right) -->
+        <div class="fighter fighter-p2" id="p2-fighter">
+            <div class="hud hud-p2">
+                <div class="hud-name-row">
+                    <strong id="p2-name">CPU</strong>
+                    <div id="p2-type-badges"></div>
+                </div>
+                <div style="text-align:right; font-size:12px; margin-bottom:2px;">
+                    <span id="p2-hp-text">100/100</span>
+                </div>
+                <div class="hp-bar-container"><div class="hp-bar" id="p2-hp-bar"></div></div>
+                <div class="team-status" id="p2-team-balls"></div>
+            </div>
+            <div class="sprite" id="p2-sprite"></div>
+            <div class="platform"></div>
+        </div>
+
+        <!-- Player (Bottom Left) -->
+        <div class="fighter fighter-p1" id="p1-fighter">
+            <div class="sprite" id="p1-sprite"></div>
+            <div class="platform"></div>
+            <div class="hud hud-p1">
+                <div class="hud-name-row">
+                    <strong id="p1-name">Player</strong>
+                    <div id="p1-type-badges"></div>
+                </div>
+                 <div style="text-align:right; font-size:12px; margin-bottom:2px;">
+                    <span id="p1-hp-text">100/100</span>
+                </div>
+                <div class="hp-bar-container"><div class="hp-bar" id="p1-hp-bar"></div></div>
+                <div class="team-status" id="p1-team-balls"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="control-panel">
+        <div class="dialog-box" id="dialog-box">请选择指令...</div>
+        
+        <div class="action-area" id="action-area">
+            <div class="menu-tabs">
+                <button class="tab-btn active" id="tab-fight" onclick="switchTab('fight')">战斗</button>
+                <button class="tab-btn" id="tab-switch" onclick="switchTab('switch')">宝可梦</button>
+            </div>
+            <div id="moves-container" class="moves-grid"></div>
+            <div id="switch-container" class="switch-grid" style="display: none;"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+// --- Data ---
+const TYPE_CHART = {
+    normal: { rock: 0.5, ghost: 0 },
+    fire: { fire: 0.5, water: 0.5, grass: 2, ice: 2, bug: 2, rock: 0.5, dragon: 0.5 },
+    water: { fire: 2, water: 0.5, grass: 0.5, ground: 2, rock: 2, dragon: 0.5 },
+    electric: { water: 2, electric: 0.5, grass: 0.5, ground: 0, flying: 2, dragon: 0.5 },
+    grass: { fire: 0.5, water: 2, electric: 0.5, grass: 0.5, poison: 0.5, flying: 0.5, bug: 0.5, ground: 2, rock: 2, dragon: 0.5 },
+    ice: { fire: 0.5, water: 0.5, grass: 2, ice: 0.5, ground: 2, flying: 2, dragon: 2 },
+    fighting: { normal: 2, ice: 2, rock: 2, dark: 2, flying: 0.5, psychic: 0.5, bug: 0.5, fairy: 0.5 },
+    poison: { grass: 2, poison: 0.5, ground: 0.5, rock: 0.5, ghost: 0.5 },
+    ground: { fire: 2, electric: 2, grass: 0.5, poison: 2, flying: 0, bug: 0.5, rock: 2 },
+    flying: { electric: 0.5, grass: 2, fighting: 2, bug: 2, rock: 0.5 },
+    psychic: { fighting: 2, poison: 2, psychic: 0.5, dark: 0 },
+    bug: { fire: 0.5, grass: 2, fighting: 0.5, poison: 0.5, flying: 0.5, psychic: 2, ghost: 0.5, dark: 2, fairy: 0.5 },
+    rock: { fire: 2, ice: 2, fighting: 0.5, ground: 0.5, flying: 2, bug: 2 },
+    ghost: { normal: 0, psychic: 2, ghost: 2, dark: 0.5 },
+    dragon: { dragon: 2, fairy: 0 },
+    dark: { fighting: 0.5, psychic: 2, ghost: 2, dark: 0.5, fairy: 0.5 },
+    fairy: { fire: 0.5, fighting: 2, poison: 0.5, dragon: 2, dark: 2 }
+};
+
+const TYPE_COLORS = {
+    fire: '#e74c3c', water: '#3498db', grass: '#2ecc71', electric: '#f1c40f',
+    psychic: '#9b59b6', normal: '#95a5a6', ghost: '#8e44ad', fighting: '#e67e22',
+    poison: '#8e44ad', ground: '#d35400', rock: '#7f8c8d', ice: '#74b9ff',
+    dragon: '#8e44ad', flying: '#87ceeb', bug: '#27ae60', dark: '#2c3e50', fairy: '#ff7979'
+};
+
+const POKEMON_DB = [
+    { id: 'charizard', name: '喷火龙', type: 'fire', icon: '🐲', color: '#e74c3c', maxHp: 160, atk: 50, def: 30, spd: 60, moves: [{ name: '喷射火焰', type: 'fire', power: 50, acc: 0.9 }, { name: '龙爪', type: 'dragon', power: 40, acc: 1.0 }, { name: '空气斩', type: 'flying', power: 45, acc: 0.95 }, { name: '劈开', type: 'normal', power: 35, acc: 1.0 }] },
+    { id: 'blastoise', name: '水箭龟', type: 'water', icon: '🐢', color: '#3498db', maxHp: 180, atk: 40, def: 50, spd: 40, moves: [{ name: '水炮', type: 'water', power: 60, acc: 0.8 }, { name: '水之波动', type: 'water', power: 40, acc: 1.0 }, { name: '咬住', type: 'dark', power: 35, acc: 1.0 }, { name: '高速旋转', type: 'normal', power: 30, acc: 1.0 }] },
+    { id: 'venusaur', name: '妙蛙花', type: 'grass', icon: '🐸', color: '#2ecc71', maxHp: 170, atk: 45, def: 40, spd: 35, moves: [{ name: '阳光烈焰', type: 'grass', power: 65, acc: 0.9 }, { name: '飞叶快刀', type: 'grass', power: 40, acc: 0.95 }, { name: '污泥炸弹', type: 'poison', power: 45, acc: 1.0 }, { name: '撞击', type: 'normal', power: 30, acc: 1.0 }] },
+    { id: 'pikachu', name: '皮卡丘', type: 'electric', icon: '⚡', color: '#f1c40f', maxHp: 130, atk: 55, def: 20, spd: 90, moves: [{ name: '十万伏特', type: 'electric', power: 50, acc: 1.0 }, { name: '打雷', type: 'electric', power: 70, acc: 0.7 }, { name: '电光一闪', type: 'normal', power: 30, acc: 1.0, priority: true }, { name: '铁尾', type: 'normal', power: 45, acc: 0.85 }] },
+    { id: 'mewtwo', name: '超梦', type: 'psychic', icon: '👽', color: '#9b59b6', maxHp: 150, atk: 65, def: 25, spd: 80, moves: [{ name: '精神强念', type: 'psychic', power: 55, acc: 1.0 }, { name: '波导弹', type: 'fighting', power: 45, acc: 1.0 }, { name: '暗影球', type: 'ghost', power: 45, acc: 1.0 }, { name: '自我再生', type: 'normal', power: 0, acc: 1.0, effect: 'heal' }] },
+    { id: 'snorlax', name: '卡比兽', type: 'normal', icon: '🐻', color: '#95a5a6', maxHp: 220, atk: 45, def: 45, spd: 10, moves: [{ name: '泰山压顶', type: 'normal', power: 50, acc: 1.0 }, { name: '咬碎', type: 'dark', power: 40, acc: 1.0 }, { name: '重磅冲撞', type: 'normal', power: 60, acc: 0.8 }, { name: '睡觉', type: 'psychic', power: 0, acc: 1.0, effect: 'heal' }] },
+    { id: 'gengar', name: '耿鬼', type: 'ghost', icon: '😈', color: '#8e44ad', maxHp: 135, atk: 65, def: 20, spd: 85, moves: [{ name: '暗影球', type: 'ghost', power: 45, acc: 1.0 }, { name: '污泥炸弹', type: 'poison', power: 45, acc: 1.0 }, { name: '催眠术', type: 'psychic', power: 0, acc: 0.6 }, { name: '恶之波动', type: 'dark', power: 40, acc: 1.0 }] },
+    { id: 'lucario', name: '路卡利欧', type: 'fighting', icon: '🐺', color: '#3498db', maxHp: 145, atk: 60, def: 30, spd: 70, moves: [{ name: '波导弹', type: 'fighting', power: 45, acc: 1.0 }, { name: '彗星拳', type: 'normal', power: 45, acc: 0.9 }, { name: '神速', type: 'normal', power: 40, acc: 1.0, priority: true }, { name: '骨棒乱打', type: 'ground', power: 40, acc: 0.9 }] },
+    { id: 'machamp', name: '怪力', type: 'fighting', icon: '💪', color: '#e67e22', maxHp: 160, atk: 65, def: 35, spd: 30, moves: [{ name: '爆裂拳', type: 'fighting', power: 60, acc: 0.5 }, { name: '十字劈', type: 'fighting', power: 50, acc: 0.8 }, { name: '岩崩', type: 'rock', power: 40, acc: 0.9 }, { name: '健美', type: 'fighting', power: 0, acc: 1.0, effect: 'buff' }] }
+];
+
+// --- Helper Functions ---
+function getTypeColor(type) {
+    return TYPE_COLORS[type.toLowerCase()] || '#7f8c8d';
+}
+
+function getWeaknesses(defType) {
+    let weaks = [];
+    for (let atkType in TYPE_CHART) {
+        if (TYPE_CHART[atkType][defType] && TYPE_CHART[atkType][defType] > 1) {
+            weaks.push(atkType);
+        }
+    }
+    return weaks;
+}
+
+function getEffectiveness(atkType, defType) {
+    if (!TYPE_CHART[atkType]) return 1;
+    if (TYPE_CHART[atkType][defType] === undefined) return 1;
+    return TYPE_CHART[atkType][defType];
+}
+
+function createTypeBadge(type) {
+    return `<span class="type-badge" style="background-color:${getTypeColor(type)}">${type}</span>`;
+}
+
+// --- Game State ---
+let playerTeam = [];
+let cpuTeam = [];
+let p1ActiveIdx = 0;
+let p2ActiveIdx = 0;
+let currentTurn = 1; // 1 = Player, 2 = CPU
+let isAnimating = false;
+let forcedSwitch = false; 
+
+// --- Setup ---
+function init() {
+    const grid = document.getElementById('char-grid');
+    POKEMON_DB.forEach((poke, index) => {
+        const div = document.createElement('div');
+        div.className = 'char-card';
+        div.id = `card-${index}`;
+        
+        // Find Weaknesses
+        const weaks = getWeaknesses(poke.type);
+        const weakHtml = weaks.length > 0 ? `<span>弱点: ${weaks.join(', ')}</span>` : '';
+
+        div.innerHTML = `
+            <div class="card-number" id="num-${index}"></div>
+            <span class="char-icon" style="color:${poke.color}">${poke.icon}</span>
+            <div class="char-name">${poke.name}</div>
+            ${createTypeBadge(poke.type)}
+            <div class="weakness-list">${weakHtml}</div>
+        `;
+        div.onclick = () => toggleSelection(index);
+        grid.appendChild(div);
+    });
+}
+
+function toggleSelection(index) {
+    const card = document.getElementById(`card-${index}`);
+    const num = document.getElementById(`num-${index}`);
+    
+    const existingIdx = playerTeam.indexOf(index);
+    
+    if (existingIdx > -1) {
+        playerTeam.splice(existingIdx, 1);
+        card.classList.remove('selected');
+        updateSelectionNumbers();
+    } else {
+        if (playerTeam.length < 3) {
+            playerTeam.push(index);
+            card.classList.add('selected');
+            updateSelectionNumbers();
+        }
+    }
+    
+    document.getElementById('sel-count').innerText = playerTeam.length;
+    const btn = document.getElementById('start-btn');
+    if (playerTeam.length === 3) btn.classList.add('active');
+    else btn.classList.remove('active');
+}
+
+function updateSelectionNumbers() {
+    playerTeam.forEach((dbIndex, pos) => {
+        document.getElementById(`num-${dbIndex}`).innerText = pos + 1;
+    });
+}
+
+function startGame() {
+    const p1TeamData = playerTeam.map(idx => {
+        let p = JSON.parse(JSON.stringify(POKEMON_DB[idx]));
+        p.currentHp = p.maxHp;
+        return p;
+    });
+
+    const p2TeamData = [];
+    while(p2TeamData.length < 3) {
+        const r = Math.floor(Math.random() * POKEMON_DB.length);
+        if (!p2TeamData.find(p => p.id === POKEMON_DB[r].id)) {
+            let p = JSON.parse(JSON.stringify(POKEMON_DB[r]));
+            p.currentHp = p.maxHp;
+            p2TeamData.push(p);
+        }
+    }
+
+    playerTeam = p1TeamData;
+    cpuTeam = p2TeamData;
+    p1ActiveIdx = 0;
+    p2ActiveIdx = 0;
+    forcedSwitch = false;
+    currentTurn = 1;
+
+    document.getElementById('selection-screen').style.display = 'none';
+    document.getElementById('battle-screen').style.display = 'flex';
+    document.getElementById('dialog-box').innerHTML = "战斗开始！";
+
+    refreshBattleUI();
+    
+    const p1Poke = playerTeam[p1ActiveIdx];
+    const p2Poke = cpuTeam[p2ActiveIdx];
+    if (p1Poke.spd >= p2Poke.spd) startTurn(1);
+    else startTurn(2);
+}
+
+function refreshBattleUI() {
+    const p1 = playerTeam[p1ActiveIdx];
+    const p2 = cpuTeam[p2ActiveIdx];
+    
+    document.getElementById('p1-name').innerText = p1.name;
+    document.getElementById('p1-sprite').innerText = p1.icon;
+    document.getElementById('p1-type-badges').innerHTML = createTypeBadge(p1.type);
+
+    document.getElementById('p2-name').innerText = `CPU (${p2.name})`;
+    document.getElementById('p2-sprite').innerText = p2.icon;
+    document.getElementById('p2-type-badges').innerHTML = createTypeBadge(p2.type);
+
+    updateHealthBar(1, p1);
+    updateHealthBar(2, p2);
+    updateTeamBalls(1, playerTeam);
+    updateTeamBalls(2, cpuTeam);
+}
+
+function updateHealthBar(pNum, poke) {
+    const bar = document.getElementById(`p${pNum}-hp-bar`);
+    const txt = document.getElementById(`p${pNum}-hp-text`);
+    const pct = Math.max(0, (poke.currentHp / poke.maxHp) * 100);
+    
+    bar.style.width = `${pct}%`;
+    txt.innerText = `${Math.ceil(poke.currentHp)}/${poke.maxHp}`;
+    
+    if (pct > 50) bar.style.backgroundColor = 'var(--hp-green)';
+    else if (pct > 20) bar.style.backgroundColor = 'var(--hp-yellow)';
+    else bar.style.backgroundColor = 'var(--hp-red)';
+}
+
+function updateTeamBalls(pNum, team) {
+    const container = document.getElementById(`p${pNum}-team-balls`);
+    container.innerHTML = '';
+    team.forEach(p => {
+        const ball = document.createElement('div');
+        ball.className = `pokeball ${p.currentHp > 0 ? 'alive' : 'faint'}`;
+        container.appendChild(ball);
+    });
+}
+
+function switchTab(tab) {
+    if (forcedSwitch) return; 
+    const p1 = playerTeam[p1ActiveIdx];
+    if (p1.currentHp <= 0 && tab === 'fight') return; 
+
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(`tab-${tab}`).classList.add('active');
+    
+    if (tab === 'fight') {
+        document.getElementById('moves-container').style.display = 'grid';
+        document.getElementById('switch-container').style.display = 'none';
+    } else {
+        document.getElementById('moves-container').style.display = 'none';
+        document.getElementById('switch-container').style.display = 'grid';
+        renderSwitchMenu();
+    }
+}
+
+function startTurn(turn) {
+    currentTurn = turn;
+    const p1 = playerTeam[p1ActiveIdx];
+    const p2 = cpuTeam[p2ActiveIdx];
+
+    if (p1.currentHp <= 0) {
+        log(`你的 ${p1.name} 倒下了！请更换宝可梦。`);
+        forcedSwitch = true;
+        switchTab('switch');
+        document.querySelector('.menu-tabs').style.display = 'none';
+        return;
+    }
+    if (p2.currentHp <= 0) {
+        log(`电脑的 ${p2.name} 倒下了！`);
+        setTimeout(cpuForcedSwitch, 1000);
+        return;
+    }
+
+    const indicator = document.getElementById('turn-indicator');
+    if (turn === 1) {
+        indicator.innerText = "轮到你了";
+        indicator.style.backgroundColor = "#3498db";
+        renderMoves(p1);
+        document.querySelector('.menu-tabs').style.display = 'flex'; 
+        switchTab('fight');
+    } else {
+        indicator.innerText = "电脑思考中...";
+        indicator.style.backgroundColor = "#e74c3c";
+        document.getElementById('moves-container').innerHTML = '<div style="grid-column:span 2; text-align:center; color:#7f8c8d; margin-top:20px;">等待对手行动...</div>';
+        document.querySelectorAll('.tab-btn').forEach(b => b.disabled = true);
+        setTimeout(cpuTurn, 1000);
+    }
+}
+
+function renderMoves(poke) {
+    const container = document.getElementById('moves-container');
+    container.innerHTML = '';
+    
+    // Get enemy type for effectiveness calculation
+    const enemy = cpuTeam[p2ActiveIdx];
+
+    poke.moves.forEach(move => {
+        const btn = document.createElement('button');
+        btn.className = `move-btn`; // 移除 type-class，改用变量
+        
+        // 核心修改：动态设置颜色变量，让所有属性都能显示颜色条
+        btn.style.setProperty('--type-color', getTypeColor(move.type));
+        
+        // Calculate Effectiveness
+        let mult = getEffectiveness(move.type, enemy.type);
+        let effBadge = '';
+        if (move.power > 0) {
+             if (mult > 1) effBadge = '<span class="effect-badge eff-up">▲</span>';
+             if (mult < 1 && mult > 0) effBadge = '<span class="effect-badge eff-down">▼</span>';
+             if (mult === 0) effBadge = '<span class="effect-badge">X</span>';
+        }
+
+        btn.innerHTML = `
+            ${effBadge}
+            ${move.name}<span style="font-size:10px; color:#555">${move.type}</span>
+        `;
+        
+        let desc = `威力: ${move.power||'-'} | 命中: ${move.acc*100}%`;
+        if (move.effect === 'heal') desc = "恢复50%体力";
+        if (move.effect === 'buff') desc = "攻击力提升";
+        if (move.priority) desc += "\n(先制)";
+        
+        // Add text tip for effectiveness
+        if (mult > 1) desc += "\n[效果绝佳!]";
+        if (mult < 1 && mult > 0) desc += "\n[效果微弱...]";
+        if (mult === 0) desc += "\n[无效!]";
+        
+        btn.setAttribute('data-desc', desc);
+
+        btn.onclick = () => executeMove(move);
+        container.appendChild(btn);
+    });
+}
+
+function renderSwitchMenu() {
+    const container = document.getElementById('switch-container');
+    container.innerHTML = '';
+    playerTeam.forEach((poke, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'switch-btn';
+        btn.disabled = (idx === p1ActiveIdx || poke.currentHp <= 0);
+        
+        let status = poke.currentHp <= 0 ? "(濒死)" : idx === p1ActiveIdx ? "(在场)" : "";
+        
+        btn.innerHTML = `
+            <div style="display:flex; align-items:center; gap:10px;">
+                <span style="font-size:24px;">${poke.icon}</span>
+                <div style="text-align:left;">
+                    <div style="display:flex; align-items:center; gap:5px;">
+                        ${poke.name} ${createTypeBadge(poke.type)}
+                    </div>
+                    <div style="font-size:10px;">${Math.ceil(poke.currentHp)}/${poke.maxHp} HP</div>
+                </div>
+            </div>
+            <div style="font-size:12px; color:${poke.currentHp > 0 ? '#27ae60' : '#e74c3c'}">${status}</div>
+        `;
+        
+        if (!btn.disabled) {
+            btn.onclick = () => executeSwitch(1, idx);
+        }
+        
+        container.appendChild(btn);
+    });
+}
+
+function executeSwitch(playerNum, newIdx) {
+    if (isAnimating) return;
+    
+    if (playerNum === 1) {
+        const oldName = playerTeam[p1ActiveIdx].name;
+        const newName = playerTeam[newIdx].name;
+        log(`回来吧，${oldName}！去吧，${newName}！`);
+        p1ActiveIdx = newIdx;
+        refreshBattleUI();
+        
+        if (forcedSwitch) {
+            forcedSwitch = false;
+            startTurn(1); 
+        } else {
+            endTurn();
+        }
+    } else {
+        const oldName = cpuTeam[p2ActiveIdx].name;
+        const newName = cpuTeam[newIdx].name;
+        log(`对手更换了宝可梦！派出 ${newName}！`);
+        p2ActiveIdx = newIdx;
+        refreshBattleUI();
+    }
+}
+
+function cpuForcedSwitch() {
+    const nextIdx = cpuTeam.findIndex(p => p.currentHp > 0);
+    if (nextIdx === -1) {
+        gameOver(true);
+    } else {
+        executeSwitch(2, nextIdx);
+        startTurn(1);
+    }
+}
+
+function cpuTurn() {
+    const p2 = cpuTeam[p2ActiveIdx];
+    // Smart AI: Prefer effective moves
+    const enemyType = playerTeam[p1ActiveIdx].type;
+    let moves = p2.moves;
+    
+    // 50% chance to pick best move, 50% random
+    if (Math.random() > 0.5) {
+        moves.sort((a, b) => {
+             let effA = getEffectiveness(a.type, enemyType) * (a.power || 0);
+             let effB = getEffectiveness(b.type, enemyType) * (b.power || 0);
+             return effB - effA;
+        });
+        executeMove(moves[0]);
+    } else {
+        executeMove(moves[Math.floor(Math.random() * moves.length)]);
+    }
+}
+
+function executeMove(move) {
+    if (isAnimating) return;
+    isAnimating = true;
+
+    document.querySelectorAll('button').forEach(b => b.disabled = true);
+
+    const attacker = currentTurn === 1 ? playerTeam[p1ActiveIdx] : cpuTeam[p2ActiveIdx];
+    const defender = currentTurn === 1 ? cpuTeam[p2ActiveIdx] : playerTeam[p1ActiveIdx];
+    const attackerNum = currentTurn;
+    const defenderNum = currentTurn === 1 ? 2 : 1;
+
+    log(`${attacker.name} 使用了 ${move.name}！`);
+    
+    const sprite = document.getElementById(`p${attackerNum}-sprite`);
+    sprite.classList.add(`attack-p${attackerNum}`);
+
+    setTimeout(() => {
+        sprite.classList.remove(`attack-p${attackerNum}`);
+        
+        if (move.effect === 'heal') {
+            const heal = Math.floor(attacker.maxHp * 0.5);
+            attacker.currentHp = Math.min(attacker.maxHp, attacker.currentHp + heal);
+            log(`${attacker.name} 恢复了体力！`);
+            updateHealthBar(attackerNum, attacker);
+            finishMoveStep();
+            return;
+        }
+
+        if (Math.random() > move.acc) {
+            log("但是没有命中...");
+            finishMoveStep();
+            return;
+        }
+
+        let mult = getEffectiveness(move.type, defender.type);
+        
+        let dmg = (attacker.atk * (move.power || 0) / defender.def) * 0.5;
+        dmg *= (Math.random() * 0.15 + 0.85); 
+        dmg *= mult;
+        
+        const finalDmg = Math.max(1, Math.floor(dmg));
+        defender.currentHp -= finalDmg;
+
+        updateHealthBar(defenderNum, defender);
+        updateTeamBalls(defenderNum, currentTurn === 1 ? cpuTeam : playerTeam);
+        
+        const defSprite = document.getElementById(`p${defenderNum}-fighter`);
+        defSprite.classList.add('shake');
+        setTimeout(()=>defSprite.classList.remove('shake'), 500);
+
+        if (mult > 1) log("效果绝佳！");
+        if (mult < 1 && mult > 0) log("效果不佳...");
+        if (mult === 0) log("似乎没有效果...");
+
+        if (defender.currentHp <= 0) {
+            defender.currentHp = 0; 
+            const team = currentTurn === 1 ? cpuTeam : playerTeam;
+            if (team.every(p => p.currentHp <= 0)) {
+                setTimeout(() => gameOver(currentTurn === 1), 500);
+                return;
+            }
+        }
+        
+        finishMoveStep();
+
+    }, 500);
+}
+
+function finishMoveStep() {
+    setTimeout(() => {
+        isAnimating = false;
+        endTurn();
+    }, 1000);
+}
+
+function endTurn() {
+    document.querySelectorAll('.tab-btn').forEach(b => b.disabled = false); 
+    startTurn(currentTurn === 1 ? 2 : 1);
+}
+
+function log(msg) {
+    const b = document.getElementById('dialog-box');
+    b.innerHTML += `<div>> ${msg}</div>`;
+    b.scrollTop = b.scrollHeight;
+}
+
+function gameOver(playerWon) {
+    const area = document.getElementById('action-area');
+    const color = playerWon ? '#27ae60' : '#e74c3c';
+    const msg = playerWon ? "🎉 恭喜！你击败了对手！" : "💀 你输了... 下次再战！";
+    
+    area.innerHTML = `
+        <div style="grid-column:span 2; text-align:center;">
+            <h2 style="color:${color}">${msg}</h2>
+            <button class="restart-btn" onclick="location.reload()">重新开始</button>
+        </div>
+    `;
+    document.getElementById('turn-indicator').innerText = "战斗结束";
+}
+
+init();
+
+</script>
+</body>
+</html>
